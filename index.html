@@ -4,11 +4,40 @@
   <!-- 網頁的基本設定：文字編碼、手機寬度、分頁標題 -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>大安避熱導航</title>
+  <title>大安區避熱導航</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@200..900&display=swap" rel="stylesheet">
+  <style>
+    /* 外觀設定：讓地圖填滿整個畫面，上方留一條標題列 */
+    html, body { height: 100%; margin: 0; font-family: 'Chiron GoRound TC', sans-serif; }
+    #title { height: 48px; line-height: 48px; padding: 0 16px; font-size: 18px; font-weight: bold; }
+    #map { height: calc(100% - 48px); }
+  </style>
 </head>
 <body>
-  <!-- 網頁上看得到的內容 -->
-  <h1>大安避熱導航</h1>
-  <p>第 1 步：網站建好了。下一步會在這裡放 Google 地圖。</p>
+  <!-- 網頁上看得到的內容：一條標題列＋一塊放地圖的區域 -->
+  <div id="title">大安區避熱導航</div>
+  <div id="map"></div>
+
+  <script>
+    // 大安區的範圍（左下角、右上角的緯度經度）
+    const DAAN = { south: 25.0048, west: 121.5191, north: 25.0478, east: 121.5685 };
+
+    // Google 地圖載入完成後，會自動執行這個函式
+    function initMap() {
+      new google.maps.Map(document.getElementById("map"), {
+        center: { lat: 25.0263, lng: 121.5438 },  // 地圖中心：大安區中間
+        zoom: 15,                                   // 一開始的縮放大小（數字越大越近）
+        minZoom: 14,                                // 最遠只能縮到 14，不會看到整個臺北
+        restriction: { latLngBounds: DAAN, strictBounds: false }  // 只能拖到大安區附近
+      });
+    }
+  </script>
+
+  <!-- 載入 Google 地圖。把 AIzaSyB_ahpf1HkGmO9Qtjy506k2SxuYs2MqSJQ 換成你的網頁用金鑰（前後的符號不要動） -->
+  <script async
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyB_ahpf1HkGmO9Qtjy506k2SxuYs2MqSJQ&callback=initMap&language=zh-TW&region=TW">
+  </script>
 </body>
 </html>
