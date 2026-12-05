@@ -5,39 +5,274 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>大安區避熱導航</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@200..900&display=swap" rel="stylesheet">
+  <!-- 字體：Chiron GoRound TC（從 Google Fonts 載入） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@200..900&display=swap" rel="stylesheet">
   <style>
-    /* 外觀設定：讓地圖填滿整個畫面，上方留一條標題列 */
-    html, body { height: 100%; margin: 0; font-family: 'Chiron GoRound TC', sans-serif; }
-    #title { height: 48px; line-height: 48px; padding: 0 16px; font-size: 18px; font-weight: bold; }
-    #map { height: calc(100% - 48px); }
+    /* ===== 外觀設定 ===== */
+    html, body { height: 100%; margin: 0; font-family: 'Chiron GoRound TC', sans-serif; color: #1C2321; }
+    body { display: flex; flex-direction: column; }
+    #title { padding: 10px 16px; font-size: 20px; font-weight: bold; }
+
+    /* 起點、終點輸入區：左邊放圖示、中間兩個搜尋框、右邊交換按鈕 */
+    #search { padding: 0 16px 6px; max-width: 560px; display: grid;
+              grid-template-columns: 28px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+    .icon { display: flex; justify-content: center; }
+    .slot { min-width: 0; }
+    /* 搜尋框本體是 Google 的元件，我們只能改外框、圓角、底色 */
+    .slot gmp-place-autocomplete { width: 100%; border: 1.5px solid #6B7280; border-radius: 10px;
+                                   background: #fff; color-scheme: light; }
+    .slot gmp-place-autocomplete:focus-within { border: 2px solid #0F766E; }
+    .picked { font-size: 13px; color: #0F766E; padding: 2px 4px 0; }
+    #swap { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; }
+    #swap:hover { background: #EEF2F1; }
+
+    /* 規劃按鈕、提示、訊息、路線卡片 */
+    #actions { padding: 0 16px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    #go { height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: #0F766E; color: #fff; font: inherit; font-size: 16px; cursor: pointer; }
+    #go:disabled { background: #9AA5A1; cursor: default; }
+    #hint { font-size: 13px; color: #555; }
+    #msg { padding: 0 16px; color: #8A2B1A; }
+    #list { padding: 0 16px 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .card { border: 2px solid #ddd; border-radius: 10px; padding: 8px 12px; cursor: pointer; background: #fff; font: inherit; text-align: left; }
+    .card b { display: block; }
+
+    #map { flex: 1; min-height: 320px; }
+    #note, #terms { padding: 4px 16px; font-size: 12px; color: #555; }
+    #terms { padding-bottom: 8px; }
   </style>
 </head>
 <body>
-  <!-- 網頁上看得到的內容：一條標題列＋一塊放地圖的區域 -->
+  <!-- ===== 網頁上看得到的內容 ===== -->
   <div id="title">大安區避熱導航</div>
+
+  <div id="search">
+    <!-- 第 1 列：起點（不放圖示） -->
+    <div class="icon" style="grid-column: 1; grid-row: 1;"></div>
+    <div class="slot" style="grid-column: 2; grid-row: 1;"><div id="slotA"></div><div class="picked" id="pickedA"></div></div>
+
+    <!-- 第 2 列：終點（紅色定位針，我們自己畫的圖） -->
+    <div class="icon" style="grid-column: 1; grid-row: 2;">
+      <svg width="22" height="28" viewBox="0 0 22 28" aria-hidden="true">
+        <path d="M11 1C5.5 1 1 5.4 1 10.8 1 18 11 27 11 27s10-9 10-16.2C21 5.4 16.5 1 11 1z" fill="#C0392B"></path>
+        <circle cx="11" cy="10.5" r="3.8" fill="#fff"></circle>
+      </svg>
+    </div>
+    <div class="slot" style="grid-column: 2; grid-row: 2;"><div id="slotB"></div><div class="picked" id="pickedB"></div></div>
+
+    <!-- 右邊：起點終點對調按鈕（跨兩列） -->
+    <button id="swap" style="grid-column: 3; grid-row: 1 / span 2;" aria-label="起點終點對調" title="起點終點對調">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1C2321" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 20V4M4 8l4-4 4 4"></path>
+        <path d="M16 4v16M12 16l4 4 4-4"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div id="actions">
+    <button id="go" disabled>規劃路線</button>
+    <span id="hint">也可以在地圖上點一下，選起點或終點</span>
+  </div>
+  <div id="msg"></div>
+  <div id="list"></div>
   <div id="map"></div>
+  <div id="note">步行路線由 Google 提供，可能與實際路況不同，請留意周遭環境。</div>
+  <!-- Google 條款 3.2.2(a)(i) 要求：告知使用者本網站使用 Google 地圖，並適用 Google 的條款與隱私權政策 -->
+  <div id="terms">
+    本網站使用 Google 地圖功能，使用時適用
+    <a href="https://maps.google.com/help/terms_maps/" target="_blank">Google 地圖/Google 地球附加服務條款</a>及
+    <a href="https://policies.google.com/privacy" target="_blank">Google 隱私權政策</a>。
+  </div>
 
   <script>
-    // 大安區的範圍（左下角、右上角的緯度經度）
+    // ===== 基本設定 =====
+    // 大安區的範圍（左下角、右上角的緯度經度）。目前用長方形。
     const DAAN = { south: 25.0048, west: 121.5191, north: 25.0478, east: 121.5685 };
+    // 3 條路線的顏色：第 1 條藍、第 2 條橘、第 3 條灰
+    const COLORS = ["#2F6FDB", "#E07B00", "#6B7280"];
+    const HINT = { from: "輸入起點，或在地圖上點一下", to: "輸入目的地，或在地圖上點一下" };
+
+    // S.from＝起點、S.to＝終點。box＝搜尋框，place＝選好的地點（名稱、緯度、經度、是不是地圖上點的）
+    let S = { from: { box: null, place: null }, to: { box: null, place: null } };
+    let map, lines = [], markers = [], active = null;   // active＝下一次點地圖要填哪一個
 
     // Google 地圖載入完成後，會自動執行這個函式
-    function initMap() {
-      new google.maps.Map(document.getElementById("map"), {
+    async function initMap() {
+      map = new google.maps.Map(document.getElementById("map"), {
         center: { lat: 25.0263, lng: 121.5438 },  // 地圖中心：大安區中間
-        zoom: 15,                                   // 一開始的縮放大小（數字越大越近）
-        minZoom: 14,                                // 最遠只能縮到 14，不會看到整個臺北
-        restriction: { latLngBounds: DAAN, strictBounds: false }  // 只能拖到大安區附近
+        zoom: 15,
+        minZoom: 14,
+        clickableIcons: false,                     // 點地圖上的店家圖示時不跳出 Google 的資訊視窗，只當成選位置
+        restriction: { latLngBounds: DAAN, strictBounds: false }
+      });
+
+      // ----- 兩個搜尋框（Google 地點自動完成） -----
+      await google.maps.importLibrary("places");
+      S.from.box = makeSearchBox();
+      S.to.box   = makeSearchBox();
+      placeBoxes();
+
+      document.getElementById("go").addEventListener("click", planRoutes);
+      document.getElementById("swap").addEventListener("click", swapPoints);
+      map.addListener("click", e => pickOnMap(e.latLng.lat(), e.latLng.lng()));
+    }
+
+    // 建立一個搜尋框
+    function makeSearchBox() {
+      const box = new google.maps.places.PlaceAutocompleteElement({
+        includedRegionCodes: ["tw"],          // 只找臺灣的地點
+        locationRestriction: DAAN             // 只建議大安區附近的地點
+      });
+      // 點進這個框，下一次點地圖就填這個框
+      box.addEventListener("focusin", () => { active = roleOf(box); });
+      // 從下拉清單選了一個地點
+      box.addEventListener("gmp-select", async ({ placePrediction }) => {
+        const place = placePrediction.toPlace();
+        await place.fetchFields({ fields: ["displayName", "location"] });
+        // 注意：Google 條款 3.2.3(c)(iv) 禁止拿地點搜尋的座標判斷「在不在某個範圍內」，所以這裡不檢查範圍
+        setPlace(roleOf(box), { name: place.displayName, lat: place.location.lat(), lng: place.location.lng(), fromMap: false });
+      });
+      return box;
+    }
+
+    // 這個搜尋框現在是起點還是終點
+    function roleOf(box) { return S.from.box === box ? "from" : "to"; }
+
+    // 把起點框放上面、終點框放下面，並更新提示字和「地圖上點選」的說明
+    function placeBoxes() {
+      document.getElementById("slotA").replaceChildren(S.from.box);
+      document.getElementById("slotB").replaceChildren(S.to.box);
+      S.from.box.setAttribute("placeholder", HINT.from);
+      S.to.box.setAttribute("placeholder", HINT.to);
+      document.getElementById("pickedA").textContent = S.from.place && S.from.place.fromMap ? "起點：地圖上點選的位置" : "";
+      document.getElementById("pickedB").textContent = S.to.place && S.to.place.fromMap ? "終點：地圖上點選的位置" : "";
+    }
+
+    // 在地圖上點一下：填到正在使用的框；沒有指定的話，起點還沒選就填起點，否則填終點
+    function pickOnMap(lat, lng) {
+      // 這是使用者自己點的位置（不是 Google 的地點資料），可以檢查是否在大安區範圍內
+      if (lat < DAAN.south || lat > DAAN.north || lng < DAAN.west || lng > DAAN.east) {
+        showMsg("這個位置不在大安區範圍內，目前只支援大安區。");
+        return;
+      }
+      const role = active || (S.from.place ? "to" : "from");
+      setPlace(role, { name: "地圖上點選的位置", lat, lng, fromMap: true });
+      // 選完起點後，下一次點地圖改填終點
+      active = (role === "from" && !S.to.place) ? "to" : null;
+    }
+
+    // 記下起點或終點，更新地圖上的標記
+    function setPlace(role, p) {
+      S[role].place = p;
+      showMsg("");
+      clearRoutes();          // 換了地點，舊的路線就不對了，先清掉
+      placeBoxes();
+      drawMarkers();
+      checkReady();
+    }
+
+    // 起點、終點對調
+    function swapPoints() {
+      S = { from: S.to, to: S.from };
+      active = null;
+      clearRoutes();
+      placeBoxes();
+      drawMarkers();
+      checkReady();
+    }
+
+    // 在地圖上標出「起」「終」
+    function drawMarkers() {
+      markers.forEach(m => m.setMap(null)); markers = [];
+      if (S.from.place) markers.push(new google.maps.Marker({ position: { lat: S.from.place.lat, lng: S.from.place.lng }, map, label: "起" }));
+      if (S.to.place)   markers.push(new google.maps.Marker({ position: { lat: S.to.place.lat,   lng: S.to.place.lng },   map, label: "終" }));
+    }
+
+    // 起點、終點都選好了，「規劃路線」按鈕才能按
+    function checkReady() {
+      document.getElementById("go").disabled = !(S.from.place && S.to.place);
+    }
+
+    // ===== 向 Google 要步行路線（最多 3 條） =====
+    async function planRoutes() {
+      clearRoutes();
+      showMsg("規劃中…");
+      try {
+        const { Route } = await google.maps.importLibrary("routes");
+        const { routes } = await Route.computeRoutes({
+          origin:      { lat: S.from.place.lat, lng: S.from.place.lng },
+          destination: { lat: S.to.place.lat,   lng: S.to.place.lng },
+          travelMode: "WALKING",
+          computeAlternativeRoutes: true,     // 要替代路線（Google 預設 1 條＋最多 2 條替代）
+          language: "zh-TW",
+          fields: ["path", "distanceMeters", "durationMillis", "viewport", "warnings"]
+        });
+
+        if (!routes || routes.length === 0) { showMsg("Google 找不到步行路線。"); return; }
+        showMsg("");
+        drawRoutes(routes);
+      } catch (err) {
+        console.error(err);
+        showMsg("規劃路線失敗：" + err.message + "（請截圖給 Claude）");
+      }
+    }
+
+    // 把每條路線畫在地圖上，並在上方列出卡片
+    function drawRoutes(routes) {
+      const list = document.getElementById("list");
+      const bounds = new google.maps.LatLngBounds();
+
+      // 倒著畫，讓第 1 條（Google 預設）疊在最上面
+      for (let i = routes.length - 1; i >= 0; i--) {
+        const path = routes[i].path.map(p => ({ lat: p.lat, lng: p.lng }));
+        path.forEach(p => bounds.extend(p));
+        lines.push(new google.maps.Polyline({
+          path, map, strokeColor: COLORS[i], strokeWeight: i === 0 ? 7 : 5, strokeOpacity: 0.9
+        }));
+      }
+
+      routes.forEach((r, i) => {
+        const min = Math.round(r.durationMillis / 60000);
+        const card = document.createElement("button");
+        card.className = "card";
+        card.style.borderColor = COLORS[i];
+        card.innerHTML = "<b>路線 " + (i + 1) + (i === 0 ? "（Google 預設）" : "") + "</b>"
+                       + min + " 分鐘 · " + r.distanceMeters + " 公尺";
+        card.addEventListener("click", () => highlight(i));
+        list.appendChild(card);
+      });
+
+      // Google 要求顯示的提醒（例如步行路線為測試版）
+      const warns = [...new Set(routes.flatMap(r => r.warnings || []))];
+      if (warns.length) document.getElementById("note").textContent = warns.join("；");
+
+      map.fitBounds(bounds, 40);   // 自動縮放到看得到全部路線
+    }
+
+    // 點卡片：被點的那條變粗，其他變淡
+    function highlight(k) {
+      const n = lines.length;
+      lines.forEach((line, j) => {
+        const i = n - 1 - j;   // 畫的時候是倒著放的
+        line.setOptions({ strokeOpacity: i === k ? 0.95 : 0.3, strokeWeight: i === k ? 8 : 4, zIndex: i === k ? 10 : 1 });
       });
     }
+
+    // 清掉上一次的路線和卡片（起點終點標記保留）
+    function clearRoutes() {
+      lines.forEach(l => l.setMap(null)); lines = [];
+      document.getElementById("list").innerHTML = "";
+    }
+
+    function showMsg(t) { document.getElementById("msg").textContent = t; }
   </script>
 
-  <!-- 載入 Google 地圖。把 AIzaSyB_ahpf1HkGmO9Qtjy506k2SxuYs2MqSJQ 換成你的網頁用金鑰（前後的符號不要動） -->
+  <!-- 載入 Google 地圖。把 在這裡貼上金鑰 換成你的網頁用金鑰（前後的符號不要動） -->
   <script async
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyB_ahpf1HkGmO9Qtjy506k2SxuYs2MqSJQ&callback=initMap&language=zh-TW&region=TW">
+    src="https://maps.googleapis.com/maps/api/js?key=在這裡貼上金鑰&v=weekly&loading=async&callback=initMap&language=zh-TW&region=TW">
   </script>
 </body>
 </html>
